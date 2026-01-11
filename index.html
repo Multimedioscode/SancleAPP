@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SancleAPP - Costa App</title>
+    <meta name="description" content="Guía turística y práctica de San Clemente del Tuyú y alrededores. Todo en un click.">
+    <meta name="theme-color" content="#0D8DBA">
+    <!-- PWA -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="IMAGEN/icon-192.png">
+    
+    <!-- Leaflet + Routing + MarkerCluster -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+
+    <!-- Librerías de Leaflet -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+
+    <style>
+      :root {
+        --bg: #f2f5f7;
+        --bg-panel: #ffffff;
+        --text: #023047;
+        --accent: #0D8DBA;
+        --dark-bg: #121212;
+        --dark-panel: #1e1e1e;
+        --dark-text: #e0e0e0;
+        --gradient-primary: linear-gradient(135deg, #0D8DBA 0%, #0a6d94 100%);
+        --shadow-md: 0 4px 12px rgba(0,0,0,0.15);
+      }
+
+      [data-theme="dark"] {
+        --bg: var(--dark-bg);
+        --bg-panel: var(--dark-panel);
+        --text: var(--dark-text);
+      }
+
+      html, body {
+        margin: 0;
+        padding: 0;
+        font-family: system-ui, -apple-system, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        transition: background 0.4s, color 0.4s;
+        height: 100%;
+      }
+    #portada {
+      position: relative;
+      height: 220px;
+      overflow: hidden;
+    }
+    #portada video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    #portada h1 {
+      position: absolute;
+      bottom: 14px;
+      right: 16px;
+      color: white;
+      font-size: 15px;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.7);
+      margin: 0;
+    }
+    #btn-guardar, #btn-dark {
+      position: absolute;
+      top: 12px;
+      padding: 8px 14px;
+      border-radius: 20px;
+      color: white;
+      font-weight: bold;
+      font-size: 13px;
+      cursor: pointer;
+      border: none;
+      z-index: 10;
+    }
+    #btn-guardar { left: 12px; background: var(--accent); }
+    #btn-dark { right: 12px; background: #F77F00; }
+    .categorias {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      padding: 16px;
+    }
+    .categoria {
+      padding: 20px 10px;
+      border-radius: 16px;
+      text-align: center;
+      font-weight: 700;
+      color: white;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .categoria:active { transform: scale(0.97); }
+    .turistico { background: #0D8DBA; }
+    .comida { background: #F77F00; }
+    .servicios { background: #6A4C93; }
+    .hospedaje { background: #2A9D8F; }
+    .regalos { background: #8ECAE6; color: #023047; }
+    .transporte { background: #264653; }
+    #map { height: 320px; border-top: 4px solid var(--accent); border-bottom: 4px solid var(--accent); }
+    #climaBarra {
+      background: var(--text);
+      color: white;
+      overflow: hidden;
+    }
+    #climaCarrusel {
+      display: flex;
+      gap: 40px;
+      padding: 12px 0;
+      white-space: nowrap;
+      animation: scroll 20s linear infinite;
+    }
+    @keyframes scroll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+    .panel {
+      position: fixed;
+      inset: 0;
+      background: var(--bg-panel);
+      display: none;
+      z-index: 1000;
+      overflow-y: auto;
+    }
+    
+    /* ═══════════════════════════════════════════════════════════════
+       ESTILOS PARA NAVEGACIÓN JERÁRQUICA MEJORADA
+    ═══════════════════════════════════════════════════════════════ */
+    .panel header {
+      background: var(--gradient-primary);
+      color: white;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 15px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      box-shadow: var(--shadow-md);
+      gap: 12px;
+    }
+
+    /* Botones de navegación */
+    .btn-nav {
+      background: rgba(255, 255, 255, 0.15);
+      color: white;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .btn-nav:hover {
+      background: rgba(255, 255, 255, 0.25);
+      transform: translateY(-1px);
+    }
+
+    .btn-nav:active {
+      background: rgba(255, 255, 255, 0.35);
+      transform: translateY(0) scale(0.97);
+    }
+
+    /* Botón Inicio con color distintivo */
+    .btn-inicio {
+      background: rgba(247, 127, 0, 0.9);
+    }
+
+    .btn-inicio:hover {
+      background: rgba(247, 127, 0, 1);
+    }
+
+    /* Ocultar botón Atrás cuando está en subcategorías */
+    .btn-nav.oculto {
+      opacity: 0;
+      pointer-events: none;
+      width: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    /* Título centrado */
+    #panelTitulo {
+      flex: 1;
+      text-align: center;
+      font-size: 15px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Responsive: ajustar en móviles pequeños */
+    @media (max-width: 360px) {
+      .panel header {
+        padding: 12px 10px;
+        gap: 8px;
+      }
+      
+      .btn-nav {
+        padding: 7px 10px;
+        font-size: 13px;
+      }
+      
+      #panelTitulo {
+        font-size: 13px;
+      }
+    }
+    
+    .subcats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding: 16px;
+    }
+    .subcat {
+      background: #e9f0f5;
+      border-radius: 14px;
+      padding: 18px 10px;
+      text-align: center;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    [data-theme="dark"] .subcat { background: #2a2a2a; }
+    .subcat:active { transform: scale(0.96); }
+    
+    /* Estilos para badges de categoría en búsqueda */
+    [data-theme="dark"] .item span[style*="background: #e9f0f5"] {
+      background: #2a4a5a !important;
+      color: #8ECAE6 !important;
+    }
+    [data-theme="dark"] .item span[style*="background: #f5f5f5"] {
+      background: #333 !important;
+      color: #aaa !important;
+    }
+    
+    /* ═══════════════════════════════════════════════════════════════
+       ESTILOS PARA BUSCADOR GLOBAL
+    ═══════════════════════════════════════════════════════════════ */
+    .buscador-global {
+      padding: 16px;
+      background: var(--bg);
+    }
+    
+    .buscador-container {
+      position: relative;
+      display: flex;
+      align-items: center;
+      background: var(--bg-panel);
+      border: 2px solid #e0e0e0;
+      border-radius: 16px;
+      padding: 14px 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      transition: all 0.3s ease;
+    }
+    
+    .buscador-container:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 4px 16px rgba(13, 141, 186, 0.2);
+      transform: translateY(-1px);
+    }
+    
+    [data-theme="dark"] .buscador-container {
+      border-color: #444;
+      background: #2a2a2a;
+    }
+    
+    [data-theme="dark"] .buscador-container:focus-within {
+      border-color: var(--accent);
+    }
+    
+    .icono-buscar {
+      font-size: 20px;
+      margin-right: 10px;
+      opacity: 0.6;
+    }
+    
+    #searchGlobal {
+      flex: 1;
+      border: none;
+      background: transparent;
+      font-size: 15px;
+      color: var(--text);
+      outline: none;
+      font-family: inherit;
+    }
+    
+    #searchGlobal::placeholder {
+      color: #999;
+    }
+    
+    .btn-limpiar {
+      background: #e0e0e0;
+      border: none;
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #666;
+      transition: all 0.2s ease;
+      padding: 0;
+      margin-left: 8px;
+    }
+    
+    .btn-limpiar:hover {
+      background: #d0d0d0;
+      transform: scale(1.1);
+    }
+    
+    .btn-limpiar:active {
+      transform: scale(0.95);
+    }
+    
+    [data-theme="dark"] .btn-limpiar {
+      background: #444;
+      color: #aaa;
+    }
+    
+    [data-theme="dark"] .btn-limpiar:hover {
+      background: #555;
+    }
+    
+    /* Contenedor de resultados globales */
+    #resultadosGlobales {
+      background: var(--bg-panel);
+      border-radius: 16px;
+      margin: 0 16px 16px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+      max-height: 500px;
+      overflow-y: auto;
+    }
+    
+    [data-theme="dark"] #resultadosGlobales {
+      box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+    }
+    
+    /* Animación de aparición */
+    @keyframes slideDown {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    
+    #resultadosGlobales.mostrar {
+      animation: slideDown 0.3s ease;
+    }
+    
+    /* ═══════════════════════════════════════════════════════════════
+       VISOR DE IMÁGENES EN PANTALLA COMPLETA
+    ═══════════════════════════════════════════════════════════════ */
+    #visorImagenes {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.92);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 3000;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      animation: fadeIn 0.3s ease;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    
+    @keyframes zoomIn {
+      from {
+        transform: scale(0.5);
+        opacity: 0;
+      }
+      to {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+    
+    #visorImagenes img {
+      max-width: 90%;
+      max-height: 90%;
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      animation: zoomIn 0.3s ease;
+      object-fit: contain;
+    }
+    
+    #visorImagenes .btn-cerrar-visor {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      background: rgba(255, 255, 255, 0.95);
+      border: none;
+      border-radius: 50%;
+      width: 48px;
+      height: 48px;
+      font-size: 24px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #333;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+      transition: all 0.2s ease;
+      font-weight: 300;
+      line-height: 1;
+    }
+    
+    #visorImagenes .btn-cerrar-visor:hover {
+      background: white;
+      transform: scale(1.1) rotate(90deg);
+    }
+    
+    #visorImagenes .btn-cerrar-visor:active {
+      transform: scale(0.95) rotate(90deg);
+    }
+    
+    #visorImagenes .info-imagen {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 255, 255, 0.95);
+      padding: 12px 20px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #333;
+      max-width: 80%;
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    }
+    
+    /* Cursor indicador en imágenes */
+    .item img {
+      cursor: zoom-in;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    
+    .item img:hover {
+      transform: scale(1.05);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    }
+    .item {
+      display: flex;
+      gap: 12px;
+      padding: 14px;
+      border-bottom: 1px solid #e0e0e0;
+    }
+    [data-theme="dark"] .item { border-bottom-color: #333; }
+    .item img {
+      width: 90px;
+      height: 70px;
+      object-fit: cover;
+      border-radius: 10px;
+    }
+    .botones {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      color: white;
+      font-size: 13px;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+    }
+    .btn-llegar { background: var(--accent); }
+    .btn-wsp { background: #25D366; }
+    .btn-web { background: #444; }
+    #search {
+      width: 100%;
+      padding: 12px;
+      margin: 12px 0;
+      border: 1px solid #ccc;
+      border-radius: 10px;
+      font-size: 15px;
+      box-sizing: border-box;
+    }
+    [data-theme="dark"] #search { background: #222; color: white; border-color: #444; }
+    #loading {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      color: white;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+      font-size: 18px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Portada -->
+  <div id="portada">
+    <video autoplay muted loop playsinline>
+      <source src="IMAGEN/default/video-portada.mp4" type="video/mp4">
+    </video>
+    <button id="btn-guardar" onclick="guardarApp()">⬇ Guardar App</button>
+    <button id="btn-dark" onclick="toggleTheme()">🌙 / ☀️</button>
+    <h1>Todo en un CLICK</h1>
+  </div>
+  
+  <!-- Categorías -->
+  <div class="categorias">
+    <div class="categoria turistico" onclick="abrirCategoria('sitios')">📍 SITIOS</div>
+    <div class="categoria comida" onclick="abrirCategoria('comida')">🍽️ COMIDA</div>
+    <div class="categoria servicios" onclick="abrirCategoria('servicios')">🧰 SERVICIOS</div>
+    <div class="categoria hospedaje" onclick="abrirCategoria('alojamientos')">🛏️ ALOJAMIENTOS</div>
+    <div class="categoria regalos" onclick="abrirCategoria('recuerdos')">🎁 RECUERDOS</div>
+    <div class="categoria transporte" onclick="abrirCategoria('transporte')">🚌 TRANSPORTE</div>
+  </div>
+  
+  <!-- Buscador Global -->
+  <div id="buscadorGlobal" class="buscador-global">
+    <div class="buscador-container">
+      <span class="icono-buscar">🔍</span>
+      <input 
+        type="text" 
+        id="searchGlobal" 
+        placeholder="Buscar lugares, comida, servicios..." 
+        oninput="buscarGlobal(this.value)"
+      >
+      <button id="btnLimpiarBusqueda" class="btn-limpiar" onclick="limpiarBusquedaGlobal()" style="display: none;">✕</button>
+    </div>
+  </div>
+  
+  <!-- Resultados de Búsqueda Global -->
+  <div id="resultadosGlobales" style="display: none;"></div>
+  
+  <!-- Visor de Imágenes en Pantalla Completa -->
+  <div id="visorImagenes" onclick="cerrarVisorImagenes()">
+    <button class="btn-cerrar-visor" onclick="cerrarVisorImagenes()">✕</button>
+    <img id="imagenAmpliada" src="" alt="" onclick="event.stopPropagation()">
+    <div class="info-imagen" id="infoImagen" onclick="event.stopPropagation()"></div>
+  </div>
+  
+  <!-- Mapa -->
+  <div id="map"></div>
+  
+  <!-- Clima -->
+  <div id="climaBarra">
+    <div id="climaCarrusel"><div id="climaContent">Cargando clima...</div></div>
+  </div>
+  
+  <!-- Panel con Navegación Jerárquica Mejorada -->
+  <div id="panel" class="panel">
+    <header>
+      <!-- Botón Atrás (visible cuando hay items) -->
+      <button id="btn-atras" class="btn-nav" onclick="volverAtras()">
+        ⬅ Atrás
+      </button>
+      
+      <!-- Título centrado -->
+      <span id="panelTitulo"></span>
+      
+      <!-- Botón Inicio (siempre visible) -->
+      <button id="btn-inicio" class="btn-nav btn-inicio" onclick="volverInicio()">
+        ✖ Inicio
+      </button>
+    </header>
+    <input type="text" id="search" placeholder="Buscar en esta sección..." oninput="buscarConDebounce(this.value)">
+    <div id="contenido"></div>
+  </div>
+  
+  <div id="loading">Buscando ubicación...</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════════
+// CONFIGURACIÓN GLOBAL
+// ══════════════════════════════════════════════════════════════════════
+const SUBCATEGORIAS = {
+  sitios: ["playas","paseos","sitios-historicos","naturaleza","entretenimiento","excursiones","ferias-artesanales","plazas-y-parques","gratuitos","con-costo"],
+  comida: ["parrillas","pescados-y-mariscos","pastas","pizzas","hamburguesas","minutas","heladerias","cafeterias","panaderias","roticerias"],
+  servicios: ["supermercados","farmacias","estaciones-de-servicio","cajeros","salud","seguridad","bomberos","policia","informacion-turistica"],
+  alojamientos: ["hoteles","hosterias","apart-hotel","camping","alquiler-particular","inmobiliarias","hospedaje-temporal"],
+  recuerdos: ["artesanias","regionales","souvenirs","productos-locales"],
+  transporte: ["colectivo","taxi","remis","combi","alquiler-autos","bicicletas","estacionamientos"]
+};
+
+let datos = [];
+let catActual = '';
+let routingControl = null;
+let markersCluster = L.markerClusterGroup();
+let searchTimeout = null;
+let searchGlobalTimeout = null; // Timeout para búsqueda global
+
+// Variable para controlar el estado de navegación
+let estadoNavegacion = {
+  categoria: '',
+  subcategoria: '',
+  enSubcategorias: true // true = mostrando subcategorías, false = mostrando items
+};
+
+// ══════════════════════════════════════════════════════════════════════
+// INICIALIZACIÓN DEL MAPA
+// ══════════════════════════════════════════════════════════════════════
+const map = L.map('map').setView([-36.3569, -56.7189], 14);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap'
+}).addTo(map);
+map.addLayer(markersCluster);
+
+// ══════════════════════════════════════════════════════════════════════
+// TEMA DARK/LIGHT
+// ══════════════════════════════════════════════════════════════════════
+function toggleTheme() {
+  const current = document.documentElement.dataset.theme;
+  document.documentElement.dataset.theme = current === 'dark' ? '' : 'dark';
+  localStorage.setItem('sancleTheme', document.documentElement.dataset.theme);
+}
+
+if (localStorage.getItem('sancleTheme') === 'dark') {
+  document.documentElement.dataset.theme = 'dark';
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// CARGAR DATOS JSON (CON CACHE BUSTER)
+// ══════════════════════════════════════════════════════════════════════
+const timestamp = new Date().getTime();
+fetch(`data/data.json?v=${timestamp}`)
+  .then(r => r.json())
+  .then(json => {
+    datos = Array.isArray(json) ? json : Object.values(json).flat();
+    
+    console.log(`✅ Datos cargados: ${datos.length} items`);
+    
+    datos.filter(d => d.activo && d.coordenadas?.lat && d.coordenadas?.lng).forEach(d => {
+      L.marker([d.coordenadas.lat, d.coordenadas.lng])
+        .bindPopup(`<b>${d.nombre}</b><br>${d.descripcion || ''}`)
+        .addTo(markersCluster);
+    });
+  })
+  .catch(err => console.error('❌ Error cargando data.json:', err));
+
+// ══════════════════════════════════════════════════════════════════════
+// CARGAR CLIMA
+// ══════════════════════════════════════════════════════════════════════
+fetch('https://api.open-meteo.com/v1/forecast?latitude=-36.36&longitude=-56.72&current=temperature_2m,weathercode&daily=temperature_2m_max,temperature_2m_min&timezone=America%2FArgentina%2FBuenos_Aires&forecast_days=3')
+  .then(r => r.json())
+  .then(data => {
+    const now = data.current;
+    const daily = data.daily;
+    let txt = `Ahora: ${now.temperature_2m}°C • `;
+    txt += daily.time[1].split('T')[0] + `: ${daily.temperature_2m_max[1]}° / ${daily.temperature_2m_min[1]}° • `;
+    txt += daily.time[2].split('T')[0] + `: ${daily.temperature_2m_max[2]}° / ${daily.temperature_2m_min[2]}°`;
+    document.getElementById('climaContent').textContent = txt;
+  })
+  .catch(() => document.getElementById('climaContent').textContent = 'Clima no disponible');
+
+// ══════════════════════════════════════════════════════════════════════
+// SISTEMA DE NAVEGACIÓN JERÁRQUICA MEJORADA
+// ══════════════════════════════════════════════════════════════════════
+
+function abrirCategoria(cat) {
+  estadoNavegacion.categoria = cat;
+  estadoNavegacion.subcategoria = '';
+  estadoNavegacion.enSubcategorias = true;
+  
+  catActual = cat;
+  document.getElementById('panel').style.display = 'block';
+  document.getElementById('panelTitulo').textContent = cat.toUpperCase().replace(/-/g, ' ');
+  document.getElementById('search').value = '';
+  
+  // Ocultar botón "Atrás" cuando estamos en subcategorías
+  document.getElementById('btn-atras').classList.add('oculto');
+  
+  let html = '<div class="subcats">';
+  SUBCATEGORIAS[cat].forEach(sub => {
+    html += `<div class="subcat" onclick="mostrarItems('${sub}')">${sub.replace(/-/g, ' ')}</div>`;
+  });
+  html += '</div>';
+  document.getElementById('contenido').innerHTML = html;
+}
+
+function mostrarItems(subcat) {
+  estadoNavegacion.subcategoria = subcat;
+  estadoNavegacion.enSubcategorias = false;
+  
+  // Mostrar botón "Atrás" cuando estamos viendo items
+  document.getElementById('btn-atras').classList.remove('oculto');
+  
+  // Actualizar título con subcategoría
+  document.getElementById('panelTitulo').textContent = subcat.replace(/-/g, ' ').toUpperCase();
+  
+  const filtrados = datos.filter(item =>
+    item.activo &&
+    item.categoria === catActual &&
+    item.subcategorias?.includes(subcat)
+  );
+  
+  let html = '';
+  
+  if (filtrados.length === 0) {
+    html = '<p style="padding:20px; text-align:center;">No hay lugares en esta subcategoría aún</p>';
+  } else {
+    filtrados.forEach(item => {
+      html += `
+        <div class="item">
+          <img 
+            src="${item.imagen || 'IMAGEN/default/placeholder.jpg'}" 
+            alt="${item.nombre}" 
+            loading="lazy"
+            onclick="abrirVisorImagenes('${item.imagen || 'IMAGEN/default/placeholder.jpg'}', '${item.nombre.replace(/'/g, "\\'")}', '${(item.descripcion || '').replace(/'/g, "\\'")}')"
+          >
+          <div>
+            <strong>${item.nombre}</strong><br>
+            <small>${item.descripcion || ''}</small>
+            <div class="botones">
+              <button class="btn btn-llegar" onclick="calcularRuta(${item.coordenadas.lat}, ${item.coordenadas.lng})">📍 Cómo llegar</button>
+              ${item.whatsapp ? `<a href="https://wa.me/${item.whatsapp.replace(/\D/g,'')}" target="_blank" class="btn btn-wsp">💬 WhatsApp</a>` : ''}
+              ${item.web ? `<a href="${item.web}" target="_blank" class="btn btn-web">🌐 Web</a>` : ''}
+            </div>
+          </div>
+        </div>`;
+    });
+  }
+  
+  document.getElementById('contenido').innerHTML = html;
+}
+
+// NUEVA FUNCIÓN: VOLVER ATRÁS (a subcategorías)
+function volverAtras() {
+  if (!estadoNavegacion.enSubcategorias) {
+    abrirCategoria(estadoNavegacion.categoria);
+  }
+}
+
+// NUEVA FUNCIÓN: VOLVER AL INICIO (cerrar panel completamente)
+function volverInicio() {
+  cerrarPanel();
+}
+
+function cerrarPanel() {
+  document.getElementById('panel').style.display = 'none';
+  
+  // Resetear estado de navegación
+  estadoNavegacion = {
+    categoria: '',
+    subcategoria: '',
+    enSubcategorias: true
+  };
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// BÚSQUEDA AVANZADA CON DEBOUNCE + CONTADOR DE RESULTADOS
+// ══════════════════════════════════════════════════════════════════════
+
+// Función para normalizar texto (sin acentos, minúsculas)
+function normalizarTexto(texto) {
+  return texto
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, ""); // Elimina acentos
+}
+
+function buscarConDebounce(texto) {
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(() => {
+    realizarBusqueda(texto);
+  }, 350);
+}
+
+function realizarBusqueda(texto) {
+  const contenedor = document.getElementById('contenido');
+  const textoBusqueda = normalizarTexto(texto.trim());
+  
+  // Si el texto está vacío, volver al estado anterior
+  if (textoBusqueda === '') {
+    // Si estamos en subcategorías, mostrar todas las subcategorías
+    if (estadoNavegacion.enSubcategorias) {
+      let html = '<div class="subcats">';
+      SUBCATEGORIAS[estadoNavegacion.categoria].forEach(sub => {
+        html += `<div class="subcat" onclick="mostrarItems('${sub}')">${sub.replace(/-/g, ' ')}</div>`;
+      });
+      html += '</div>';
+      contenedor.innerHTML = html;
+    } 
+    // Si estamos en items, mostrar todos los items de la subcategoría
+    else {
+      mostrarItems(estadoNavegacion.subcategoria);
+    }
+    return;
+  }
+  
+  // ═══════════════════════════════════════════════════════════════
+  // BÚSQUEDA MÚLTIPLE: nombre, descripción, categoría, subcategorías
+  // ═══════════════════════════════════════════════════════════════
+  const resultados = datos.filter(item => {
+    if (!item.activo) return false;
+    
+    // Solo buscar en la categoría actual si estamos dentro de una
+    if (estadoNavegacion.categoria && item.categoria !== estadoNavegacion.categoria) {
+      return false;
+    }
+    
+    // Normalizar campos del item
+    const nombre = normalizarTexto(item.nombre || '');
+    const descripcion = normalizarTexto(item.descripcion || '');
+    const categoria = normalizarTexto(item.categoria || '');
+    const subcategorias = (item.subcategorias || []).map(s => normalizarTexto(s)).join(' ');
+    
+    // Buscar coincidencia en cualquier campo
+    return nombre.includes(textoBusqueda) ||
+           descripcion.includes(textoBusqueda) ||
+           categoria.includes(textoBusqueda) ||
+           subcategorias.includes(textoBusqueda);
+  });
+  
+  // ═══════════════════════════════════════════════════════════════
+  // MOSTRAR RESULTADOS CON CONTADOR
+  // ═══════════════════════════════════════════════════════════════
+  let html = '';
+  
+  // Encabezado con contador de resultados
+  html += `
+    <div style="
+      background: linear-gradient(135deg, #0D8DBA 0%, #0a6d94 100%);
+      color: white;
+      padding: 14px 16px;
+      margin: 12px 16px;
+      border-radius: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 3px 10px rgba(13, 141, 186, 0.3);
+    ">
+      <span style="font-size: 20px;">🔍</span>
+      <span>${resultados.length} resultado${resultados.length !== 1 ? 's' : ''} encontrado${resultados.length !== 1 ? 's' : ''}</span>
+    </div>
+  `;
+  
+  // Si no hay resultados
+  if (resultados.length === 0) {
+    html += `
+      <div style="
+        text-align: center;
+        padding: 40px 20px;
+        color: #999;
+      ">
+        <div style="font-size: 64px; margin-bottom: 16px; opacity: 0.5;">😕</div>
+        <h3 style="margin: 0 0 8px; font-size: 18px; color: #666;">No se encontraron resultados</h3>
+        <p style="margin: 0; font-size: 14px;">
+          Intenta con otras palabras clave o verifica la ortografía
+        </p>
+      </div>
+    `;
+  } else {
+    // Mostrar resultados
+    resultados.forEach(item => {
+      html += `
+        <div class="item">
+          <img src="${item.imagen || 'IMAGEN/default/placeholder.jpg'}" alt="${item.nombre}" loading="lazy">
+          <div>
+            <strong>${item.nombre}</strong>
+            ${item.categoria ? `<span style="
+              display: inline-block;
+              background: #e9f0f5;
+              color: #0D8DBA;
+              padding: 2px 8px;
+              border-radius: 6px;
+              font-size: 11px;
+              font-weight: 600;
+              margin-left: 6px;
+              text-transform: uppercase;
+            ">${item.categoria.replace(/-/g, ' ')}</span>` : ''}
+            <br>
+            <small>${item.descripcion || ''}</small>
+            ${item.subcategorias && item.subcategorias.length > 0 ? `
+              <div style="margin-top: 6px;">
+                ${item.subcategorias.slice(0, 3).map(sub => `
+                  <span style="
+                    display: inline-block;
+                    background: #f5f5f5;
+                    color: #666;
+                    padding: 3px 8px;
+                    border-radius: 6px;
+                    font-size: 10px;
+                    margin-right: 4px;
+                    margin-top: 4px;
+                  ">${sub.replace(/-/g, ' ')}</span>
+                `).join('')}
+                ${item.subcategorias.length > 3 ? `<span style="font-size: 10px; color: #999;">+${item.subcategorias.length - 3} más</span>` : ''}
+              </div>
+            ` : ''}
+            <div class="botones">
+              <button class="btn btn-llegar" onclick="calcularRuta(${item.coordenadas.lat}, ${item.coordenadas.lng})">📍 Cómo llegar</button>
+              ${item.whatsapp ? `<a href="https://wa.me/${item.whatsapp.replace(/\D/g,'')}" target="_blank" class="btn btn-wsp">💬 WhatsApp</a>` : ''}
+              ${item.web ? `<a href="${item.web}" target="_blank" class="btn btn-web">🌐 Web</a>` : ''}
+            </div>
+          </div>
+        </div>`;
+    });
+  }
+  
+  contenedor.innerHTML = html;
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// BÚSQUEDA GLOBAL (EN INICIO - TODAS LAS CATEGORÍAS)
+// ══════════════════════════════════════════════════════════════════════
+
+function buscarGlobal(texto) {
+  clearTimeout(searchGlobalTimeout);
+  
+  const btnLimpiar = document.getElementById('btnLimpiarBusqueda');
+  const resultadosContainer = document.getElementById('resultadosGlobales');
+  
+  // Mostrar/ocultar botón de limpiar
+  if (texto.trim().length > 0) {
+    btnLimpiar.style.display = 'flex';
+  } else {
+    btnLimpiar.style.display = 'none';
+    resultadosContainer.style.display = 'none';
+    return;
+  }
+  
+  searchGlobalTimeout = setTimeout(() => {
+    realizarBusquedaGlobal(texto);
+  }, 350);
+}
+
+function realizarBusquedaGlobal(texto) {
+  const textoBusqueda = normalizarTexto(texto.trim());
+  const resultadosContainer = document.getElementById('resultadosGlobales');
+  
+  if (textoBusqueda === '') {
+    resultadosContainer.style.display = 'none';
+    return;
+  }
+  
+  // Buscar en TODAS las categorías
+  const resultados = datos.filter(item => {
+    if (!item.activo) return false;
+    
+    const nombre = normalizarTexto(item.nombre || '');
+    const descripcion = normalizarTexto(item.descripcion || '');
+    const categoria = normalizarTexto(item.categoria || '');
+    const subcategorias = (item.subcategorias || []).map(s => normalizarTexto(s)).join(' ');
+    
+    return nombre.includes(textoBusqueda) ||
+           descripcion.includes(textoBusqueda) ||
+           categoria.includes(textoBusqueda) ||
+           subcategorias.includes(textoBusqueda);
+  });
+  
+  // Agrupar resultados por categoría
+  const porCategoria = {};
+  resultados.forEach(item => {
+    const cat = item.categoria || 'otros';
+    if (!porCategoria[cat]) {
+      porCategoria[cat] = [];
+    }
+    porCategoria[cat].push(item);
+  });
+  
+  // Generar HTML
+  let html = '';
+  
+  // Encabezado con contador
+  html += `
+    <div style="
+      background: linear-gradient(135deg, #0D8DBA 0%, #0a6d94 100%);
+      color: white;
+      padding: 14px 16px;
+      border-radius: 16px 16px 0 0;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 2px 8px rgba(13, 141, 186, 0.2);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    ">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span style="font-size: 20px;">🔍</span>
+        <span>${resultados.length} resultado${resultados.length !== 1 ? 's' : ''}</span>
+      </div>
+      <button onclick="limpiarBusquedaGlobal()" style="
+        background: rgba(255,255,255,0.2);
+        border: none;
+        color: white;
+        padding: 6px 12px;
+        border-radius: 8px;
+        font-size: 13px;
+        cursor: pointer;
+        font-weight: 600;
+      ">Cerrar</button>
+    </div>
+  `;
+  
+  if (resultados.length === 0) {
+    html += `
+      <div style="
+        text-align: center;
+        padding: 50px 20px;
+        color: #999;
+      ">
+        <div style="font-size: 64px; margin-bottom: 16px; opacity: 0.5;">😕</div>
+        <h3 style="margin: 0 0 8px; font-size: 18px; color: #666;">No se encontraron resultados</h3>
+        <p style="margin: 0; font-size: 14px;">
+          Intenta con otras palabras clave
+        </p>
+      </div>
+    `;
+  } else {
+    // Mapeo de emojis por categoría
+    const emojisCategoria = {
+      'sitios': '📍',
+      'comida': '🍽️',
+      'servicios': '🧰',
+      'alojamientos': '🛏️',
+      'recuerdos': '🎁',
+      'transporte': '🚌'
+    };
+    
+    // Mapeo de colores por categoría
+    const coloresCategoria = {
+      'sitios': '#0D8DBA',
+      'comida': '#F77F00',
+      'servicios': '#6A4C93',
+      'alojamientos': '#2A9D8F',
+      'recuerdos': '#8ECAE6',
+      'transporte': '#264653'
+    };
+    
+    // Mostrar resultados agrupados por categoría
+    Object.keys(porCategoria).sort().forEach(categoria => {
+      const items = porCategoria[categoria];
+      const emoji = emojisCategoria[categoria] || '📌';
+      const color = coloresCategoria[categoria] || '#666';
+      
+      html += `
+        <div style="margin-bottom: 8px;">
+          <div style="
+            background: ${color};
+            color: white;
+            padding: 10px 16px;
+            font-weight: 700;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+          ">
+            <span>${emoji}</span>
+            <span>${categoria.replace(/-/g, ' ')}</span>
+            <span style="
+              background: rgba(255,255,255,0.2);
+              padding: 2px 8px;
+              border-radius: 12px;
+              font-size: 11px;
+              margin-left: auto;
+            ">${items.length}</span>
+          </div>
+      `;
+      
+      items.forEach(item => {
+        html += `
+          <div class="item" style="cursor: pointer;" onclick="verDetalleDesdeGlobal('${categoria}', '${item.subcategorias?.[0] || ''}', ${item.coordenadas.lat}, ${item.coordenadas.lng})">
+            <img 
+              src="${item.imagen || 'IMAGEN/default/placeholder.jpg'}" 
+              alt="${item.nombre}" 
+              loading="lazy"
+              onclick="event.stopPropagation(); abrirVisorImagenes('${item.imagen || 'IMAGEN/default/placeholder.jpg'}', '${item.nombre.replace(/'/g, "\\'")}', '${(item.descripcion || '').replace(/'/g, "\\'")}')"
+            >
+            <div>
+              <strong>${item.nombre}</strong>
+              <br>
+              <small>${item.descripcion || ''}</small>
+              ${item.subcategorias && item.subcategorias.length > 0 ? `
+                <div style="margin-top: 6px;">
+                  ${item.subcategorias.slice(0, 2).map(sub => `
+                    <span style="
+                      display: inline-block;
+                      background: #f5f5f5;
+                      color: #666;
+                      padding: 3px 8px;
+                      border-radius: 6px;
+                      font-size: 10px;
+                      margin-right: 4px;
+                      margin-top: 4px;
+                    ">${sub.replace(/-/g, ' ')}</span>
+                  `).join('')}
+                  ${item.subcategorias.length > 2 ? `<span style="font-size: 10px; color: #999;">+${item.subcategorias.length - 2}</span>` : ''}
+                </div>
+              ` : ''}
+              <div class="botones">
+                <button class="btn btn-llegar" onclick="event.stopPropagation(); calcularRuta(${item.coordenadas.lat}, ${item.coordenadas.lng})">📍 Cómo llegar</button>
+                ${item.whatsapp ? `<a href="https://wa.me/${item.whatsapp.replace(/\D/g,'')}" target="_blank" class="btn btn-wsp" onclick="event.stopPropagation()">💬 WhatsApp</a>` : ''}
+                ${item.web ? `<a href="${item.web}" target="_blank" class="btn btn-web" onclick="event.stopPropagation()">🌐 Web</a>` : ''}
+              </div>
+            </div>
+          </div>`;
+      });
+      
+      html += '</div>';
+    });
+  }
+  
+  resultadosContainer.innerHTML = html;
+  resultadosContainer.style.display = 'block';
+  resultadosContainer.classList.add('mostrar');
+  
+  // Hacer scroll suave hacia los resultados
+  setTimeout(() => {
+    resultadosContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, 100);
+}
+
+function limpiarBusquedaGlobal() {
+  document.getElementById('searchGlobal').value = '';
+  document.getElementById('btnLimpiarBusqueda').style.display = 'none';
+  document.getElementById('resultadosGlobales').style.display = 'none';
+}
+
+function verDetalleDesdeGlobal(categoria, subcategoria, lat, lng) {
+  // Opcional: abrir el panel con la categoría correspondiente
+  // Por ahora solo muestra la ruta en el mapa
+  calcularRuta(lat, lng);
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// VISOR DE IMÁGENES EN PANTALLA COMPLETA
+// ══════════════════════════════════════════════════════════════════════
+
+function abrirVisorImagenes(src, nombre, descripcion) {
+  const visor = document.getElementById('visorImagenes');
+  const imagen = document.getElementById('imagenAmpliada');
+  const info = document.getElementById('infoImagen');
+  
+  imagen.src = src;
+  imagen.alt = nombre;
+  
+  // Mostrar nombre y descripción
+  let textoInfo = `<strong>${nombre}</strong>`;
+  if (descripcion) {
+    textoInfo += `<br><small style="font-weight:400; opacity:0.8;">${descripcion}</small>`;
+  }
+  info.innerHTML = textoInfo;
+  
+  visor.style.display = 'flex';
+  
+  // Prevenir scroll del body cuando el visor está abierto
+  document.body.style.overflow = 'hidden';
+}
+
+function cerrarVisorImagenes() {
+  const visor = document.getElementById('visorImagenes');
+  visor.style.display = 'none';
+  
+  // Restaurar scroll del body
+  document.body.style.overflow = 'auto';
+}
+
+// Cerrar visor con tecla ESC
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    cerrarVisorImagenes();
+  }
+});
+
+// ══════════════════════════════════════════════════════════════════════
+// 🔵 SISTEMA DE NAVEGACIÓN GPS - OPTIMIZADO CON DETECCIÓN PROACTIVA
+// ══════════════════════════════════════════════════════════════════════
+
+function calcularRuta(destLat, destLng) {
+  const loading = document.getElementById('loading');
+  
+  if (!navigator.geolocation) {
+    mostrarAlertaPersonalizada(
+      "❌ Geolocalización no disponible",
+      "Tu navegador no soporta geolocalización. Actualiza tu navegador o usa uno compatible.",
+      "Entendido"
+    );
+    return;
+  }
+
+  if (navigator.permissions) {
+    navigator.permissions.query({ name: 'geolocation' }).then(result => {
+      if (result.state === 'denied') {
+        mostrarAlertaPersonalizada(
+          "⚠️ Permiso de ubicación denegado",
+          "Has bloqueado el acceso a tu ubicación. Ve a la configuración de tu navegador y permite el acceso para usar esta función.",
+          "Entendido"
+        );
+        return;
+      }
+      
+      iniciarBusquedaUbicacion(destLat, destLng);
+    }).catch(() => {
+      iniciarBusquedaUbicacion(destLat, destLng);
+    });
+  } else {
+    iniciarBusquedaUbicacion(destLat, destLng);
+  }
+}
+
+function iniciarBusquedaUbicacion(destLat, destLng) {
+  const loading = document.getElementById('loading');
+  loading.innerHTML = '📡 Buscando tu ubicación...';
+  loading.style.display = 'flex';
+
+  let timeoutWarning;
+  let ubicacionEncontrada = false;
+
+  timeoutWarning = setTimeout(() => {
+    if (!ubicacionEncontrada) {
+      loading.innerHTML = `
+        <div style="
+          text-align:center; 
+          background:white; 
+          color:#023047; 
+          padding:32px 24px; 
+          border-radius:20px; 
+          max-width:360px; 
+          box-shadow:0 8px 32px rgba(0,0,0,0.4);
+        ">
+          <div style="font-size:48px; margin-bottom:16px;">⏳</div>
+          <h3 style="margin:0 0 12px; font-size:22px; font-weight:700;">Buscando ubicación...</h3>
+          <p style="margin:0 0 24px; font-size:15px; line-height:1.5; color:#555;">
+            Si esto tarda mucho, es posible que tu <strong>GPS esté desactivado</strong>. 
+            <br><br>
+            Por favor, verifica que el GPS esté activado en tu dispositivo.
+          </p>
+          
+          <button onclick="cerrarLoading()" style="
+            background:#0D8DBA; 
+            color:white; 
+            border:none; 
+            padding:14px 28px; 
+            font-size:15px; 
+            font-weight:700; 
+            border-radius:10px; 
+            cursor:pointer; 
+            width:100%;
+            margin-bottom:10px;
+          ">
+            Cancelar
+          </button>
+          
+          <small style="color:#999; font-size:13px;">
+            💡 Activa el GPS y vuelve a intentarlo
+          </small>
+        </div>
+      `;
+    }
+  }, 3000);
+
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      ubicacionEncontrada = true;
+      clearTimeout(timeoutWarning);
+      loading.style.display = 'none';
+      mostrarRuta(pos.coords.latitude, pos.coords.longitude, destLat, destLng);
+    },
+    
+    (error) => {
+      ubicacionEncontrada = true;
+      clearTimeout(timeoutWarning);
+      loading.style.display = 'none';
+      
+      switch(error.code) {
+        case 1:
+          mostrarAlertaPersonalizada(
+            "⚠️ Permiso de ubicación denegado",
+            "Necesitas activar el permiso de ubicación en la configuración de tu navegador para usar esta función.\n\n📱 Android: Configuración del sitio → Ubicación → Permitir\n🍎 iPhone: Ajustes → Safari → Ubicación → Permitir",
+            "Entendido"
+          );
+          break;
+          
+        case 2:
+          mostrarPromptGPSDesactivado(destLat, destLng);
+          break;
+          
+        case 3:
+          mostrarPromptGPSDesactivado(destLat, destLng);
+          break;
+          
+        default:
+          mostrarAlertaPersonalizada(
+            "❌ Error de ubicación",
+            "No se pudo obtener tu ubicación. Verifica que el GPS esté activado e intenta nuevamente.",
+            "Entendido"
+          );
+      }
+    },
+    
+    { 
+      enableHighAccuracy: true,
+      timeout: 8000,
+      maximumAge: 0
+    }
+  );
+}
+
+function mostrarPromptGPSDesactivado(destLat, destLng) {
+  const loading = document.getElementById('loading');
+  loading.innerHTML = `
+    <div style="
+      text-align:center; 
+      background:white; 
+      color:#023047; 
+      padding:32px 24px; 
+      border-radius:20px; 
+      max-width:360px; 
+      box-shadow:0 8px 32px rgba(0,0,0,0.4);
+      animation: slideIn 0.3s ease;
+    ">
+      <div style="font-size:54px; margin-bottom:16px;">📍❌</div>
+      <h3 style="margin:0 0 12px; font-size:22px; font-weight:700; color:#d32f2f;">GPS desactivado</h3>
+      <p style="margin:0 0 24px; font-size:15px; line-height:1.6; color:#555;">
+        No pudimos obtener tu ubicación porque el <strong>GPS está desactivado</strong>.
+        <br><br>
+        Por favor, <strong>activa el GPS</strong> en tu dispositivo:
+      </p>
+      
+      <div style="background:#f5f5f5; padding:12px; border-radius:10px; margin-bottom:20px; text-align:left; font-size:13px;">
+        <strong>📱 Android:</strong><br>
+        Configuración → Ubicación → Activar<br><br>
+        <strong>🍎 iPhone:</strong><br>
+        Ajustes → Privacidad → Localización → Activar
+      </div>
+      
+      <button id="btn-gps-activado" style="
+        background: linear-gradient(135deg, #0D8DBA 0%, #0a6d94 100%);
+        color:white; 
+        border:none; 
+        padding:16px 32px; 
+        font-size:16px; 
+        font-weight:700; 
+        border-radius:12px; 
+        cursor:pointer; 
+        width:100%; 
+        margin-bottom:12px;
+        box-shadow: 0 4px 12px rgba(13, 141, 186, 0.3);
+      ">
+        ✓ Ya activé el GPS - Continuar
+      </button>
+      
+      <button onclick="cerrarLoading()" style="
+        background:transparent; 
+        color:#999; 
+        border:none; 
+        padding:12px; 
+        font-size:14px; 
+        cursor:pointer; 
+        width:100%;
+        text-decoration:underline;
+      ">
+        Cancelar
+      </button>
+    </div>
+  `;
+  loading.style.display = 'flex';
+
+  document.getElementById('btn-gps-activado').onclick = () => {
+    loading.innerHTML = '📡 Verificando GPS...';
+    
+    let gpsCheckTimeout;
+    let gpsEncontrado = false;
+
+    gpsCheckTimeout = setTimeout(() => {
+      if (!gpsEncontrado) {
+        loading.innerHTML = `
+          <div style="text-align:center; background:white; color:#023047; padding:28px 24px; border-radius:18px; max-width:340px;">
+            <div style="font-size:48px; margin-bottom:16px;">⏳</div>
+            <h3 style="margin:0 0 12px; font-size:20px;">Aún buscando...</h3>
+            <p style="margin:0 0 20px; font-size:14px; color:#555;">
+              Parece que el GPS sigue sin responder. ¿Estás seguro que lo activaste?
+            </p>
+            <button onclick="cerrarLoading()" style="background:#d32f2f; color:white; border:none; padding:14px 28px; font-size:15px; font-weight:700; border-radius:10px; cursor:pointer; width:100%;">
+              Cancelar e intentar después
+            </button>
+          </div>
+        `;
+      }
+    }, 3000);
+    
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        gpsEncontrado = true;
+        clearTimeout(gpsCheckTimeout);
+        loading.style.display = 'none';
+        mostrarRuta(pos.coords.latitude, pos.coords.longitude, destLat, destLng);
+      },
+      (err) => {
+        gpsEncontrado = true;
+        clearTimeout(gpsCheckTimeout);
+        loading.style.display = 'none';
+        
+        if (err.code === 2 || err.code === 3) {
+          mostrarAlertaPersonalizada(
+            "❌ GPS aún desactivado",
+            "El GPS sigue sin responder. Asegúrate de:\n\n1. Activar el GPS en los ajustes del dispositivo\n2. Permitir el acceso a ubicación en el navegador\n3. Estar en un lugar con buena señal GPS (evita interiores)",
+            "Entendido"
+          );
+        } else if (err.code === 1) {
+          mostrarAlertaPersonalizada(
+            "⚠️ Permiso denegado",
+            "Denegaste el permiso de ubicación. Ve a la configuración de tu navegador y permite el acceso.",
+            "Entendido"
+          );
+        } else {
+          alert("Error: " + err.message);
+        }
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+    );
+  };
+}
+
+function mostrarAlertaPersonalizada(titulo, mensaje, textoBoton, callback) {
+  const loading = document.getElementById('loading');
+  loading.innerHTML = `
+    <div style="
+      text-align:center; 
+      background:white; 
+      color:#023047; 
+      padding:28px 24px; 
+      border-radius:18px; 
+      max-width:340px; 
+      box-shadow:0 8px 32px rgba(0,0,0,0.4);
+    ">
+      <h3 style="margin:0 0 16px; font-size:20px; font-weight:700;">${titulo}</h3>
+      <p style="margin:0 0 24px; font-size:14px; line-height:1.5; color:#555; white-space:pre-line;">
+        ${mensaje}
+      </p>
+      <button id="btn-alert-action" style="
+        background:#0D8DBA; 
+        color:white; 
+        border:none; 
+        padding:14px 28px; 
+        font-size:15px; 
+        font-weight:700; 
+        border-radius:10px; 
+        cursor:pointer; 
+        width:100%;
+      ">
+        ${textoBoton}
+      </button>
+    </div>
+  `;
+  loading.style.display = 'flex';
+  
+  document.getElementById('btn-alert-action').onclick = () => {
+    loading.style.display = 'none';
+    if (callback) callback();
+  };
+}
+
+function mostrarRuta(userLat, userLng, destLat, destLng) {
+  if (routingControl) {
+    map.removeControl(routingControl);
+  }
+  
+  routingControl = L.Routing.control({
+    waypoints: [
+      L.latLng(userLat, userLng),
+      L.latLng(destLat, destLng)
+    ],
+    lineOptions: {
+      styles: [{ color: '#0D8DBA', opacity: 0.85, weight: 6 }]
+    },
+    show: false,
+    addWaypoints: false,
+    draggableWaypoints: false
+  }).addTo(map);
+  
+  routingControl.on('routesfound', function(e) {
+    const bounds = L.latLngBounds([[userLat, userLng], [destLat, destLng]]);
+    map.fitBounds(bounds.pad(0.3));
+  });
+  
+  cerrarPanel();
+}
+
+function cerrarLoading() {
+  document.getElementById('loading').style.display = 'none';
+}
+
+function guardarApp() {
+  alert('Para instalar SancleAPP:\n\n📱 Android:\nMenú ⋮ → Añadir a pantalla de inicio\n\n🍎 iPhone:\nCompartir  → Añadir a inicio');
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('service-worker.js')
+    .then(() => console.log('✅ Service Worker registrado'))
+    .catch(err => console.log('❌ Service Worker falló:', err));
+}
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/vcd15cbe7772f49c399c6a5babf22c1241717689176015" integrity="sha512-ZpsOmlRQV6y907TI0dKBHq9Md29nnaEIPlkf84rnaERnq6zvWvPUqr2ft8M1aS28oN72PdrCzSjY4U6VaAw1EQ==" data-cf-beacon='{"version":"2024.11.0","token":"1bcdef3768cb40f3803ebf6abc3115b0","r":1,"server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
